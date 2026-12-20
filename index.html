@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Airdeck</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; }
+    html, body {
+      height: 100%;
+      background: #0b1319;
+      color: #eef6f8;
+      font-family: 'Montserrat', sans-serif;
+      overflow: hidden;
+      touch-action: none;
+    }
+    .app {
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
+      padding: 12px;
+      gap: 10px;
+    }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 12px;
+      background: #111c24;
+      border: 1px solid #133b54;
+      border-radius: 14px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 14px;
+    }
+    .brand img { width: 24px; height: 24px; display: block; object-fit: contain; }
+    .status {
+      font-size: 11px;
+      font-weight: 600;
+      color: #8ca5b5;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #f59e0b;
+    }
+    .dot.ok { background: #30bac1; box-shadow: 0 0 8px #30bac1; }
+    .dot.err { background: #ef4444; }
+    .tab-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      background: #111c24;
+      border: 1px solid #133b54;
+      color: #eef6f8;
+      border-radius: 12px;
+      padding: 12px;
+      font-family: 'Montserrat', sans-serif;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn:active { background: #133b54; border-color: #30bac1; }
+    .btn svg, .btn img {
+      width: 18px;
+      height: 18px;
+      object-fit: contain;
+      filter: brightness(0) invert(1);
+    }
+    .trackpad {
+      flex: 1;
+      background: #111c24;
+      border: 1px solid #133b54;
+      border-radius: 18px;
+      touch-action: none;
+    }
+    .bottom {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 10px;
+    }
+    .bottom .btn {
+      padding: 16px;
+      border-radius: 14px;
+    }
+    .bottom .btn.kb-active {
+      border-color: #30bac1;
+      background: #133b54;
+    }
+    .bottom .btn img { width: 22px; height: 22px; }
+    .kb-input {
+      position: fixed;
+      top: 0;
+      left: -9999px;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+      font-size: 16px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="topbar">
+      <div class="brand">
+        <img src="Airdeck.svg" alt="Airdeck" />
+        <span>Airdeck</span>
+      </div>
+      <div class="status">
+        <span class="dot" id="dot"></span>
+        <span id="statusText">Connecting...</span>
+      </div>
+    </div>
+
+    <div class="tab-actions">
+      <button class="btn" id="newTabBtn">
+        <img src="new_tab.svg" alt="" />
+        <span>New Tab</span>
+      </button>
+      <button class="btn" id="closeTabBtn">
+        <img src="close_tab.svg" alt="" />
+        <span>Close Tab</span>
+      </button>
+    </div>
+
+    <div class="trackpad" id="pad"></div>
+
+    <div class="bottom">
+      <button class="btn" id="leftBtn" aria-label="Left Click">
+        <img src="mouse-left.svg" alt="Left Click" />
+      </button>
+      <button class="btn" id="rightBtn" aria-label="Right Click">
+        <img src="mouse-right.svg" alt="Right Click" />
+      </button>
+      <button class="btn" id="kbBtn" aria-label="Keyboard">
+        <img src="keyboard.svg" alt="Keyboard" />
+      </button>
+    </div>
+  </div>
+
+  <input id="kbInput" class="kb-input" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" />
+
+  <script>
+    const params = new URLSearchParams(location.search);
+    const targetId = params.get('id');
+    const dot = document.getElementById('dot');
+    const statusText = document.getElementById('statusText');
+    let conn = null;
+
+    function setStatus(text, state) {
+      statusText.textContent = text;
+      dot.className = 'dot' + (state ? ' ' + state : '');
+    }
+
+    function send(msg) {
+      if (conn && conn.open) conn.send(msg);
+    }
+
+    if (!targetId) {
+      setStatus('Scan QR from Brave', 'err');
+    } else {
+      const peer = new Peer();
+      peer.on('open', () => {
+        conn = peer.connect(targetId, { reliable: true });
+        conn.on('open', () => setStatus('Connected', 'ok'));
+        conn.on('close', () => setStatus('Disconnected', 'err'));
+        conn.on('error', () => setStatus('Error', 'err'));
+      });
+      peer.on('error', () => setStatus('Connection failed', 'err'));
+    }
+
+    // Trackpad move & tap
+    const pad = document.getElementById('pad');
+    let lastX = 0, lastY = 0, moved = false, lastScrollY = 0;
+
+    pad.addEventListener('touchstart', (e) => {
+      if (e.touches.length === 1) {
+        lastX = e.touches[0].clientX;
+        lastY = e.touches[0].clientY;
+        moved = false;
+      } else if (e.touches.length === 2) {
+        lastScrollY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+      }
+    }, { passive: true });
+
+    pad.addEventListener('touchmove', (e) => {
+      e.preventDefault();
+      if (e.touches.length === 1) {
+        const dx = (e.touches[0].clientX - lastX) * 1.8;
+        const dy = (e.touches[0].clientY - lastY) * 1.8;
+        lastX = e.touches[0].clientX;
+        lastY = e.touches[0].clientY;
+        if (Math.abs(dx) > 1 || Math.abs(dy) > 1) moved = true;
+        send({ type: 'move', dx, dy });
+      } else if (e.touches.length === 2) {
+        const midY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+        const sy = (lastScrollY - midY) * 2.2;
+        lastScrollY = midY;
+        send({ type: 'scroll', dy: sy });
+      }
+    }, { passive: false });
+
+    pad.addEventListener('touchend', (e) => {
+      if (e.touches.length === 0 && !moved) send({ type: 'click', button: 'left' });
+    });
+
+    document.getElementById('leftBtn').addEventListener('click', () => send({ type: 'click', button: 'left' }));
+    document.getElementById('rightBtn').addEventListener('click', () => send({ type: 'click', button: 'right' }));
+    document.getElementById('newTabBtn').addEventListener('click', () => send({ type: 'newTab' }));
+    document.getElementById('closeTabBtn').addEventListener('click', () => send({ type: 'closeTab' }));
+
+    // Native Android keyboard
+    const kbBtn = document.getElementById('kbBtn');
+    const kbInput = document.getElementById('kbInput');
+
+    kbBtn.addEventListener('click', () => {
+      kbInput.focus();
+      kbBtn.classList.add('kb-active');
+    });
+    kbInput.addEventListener('blur', () => kbBtn.classList.remove('kb-active'));
+    kbInput.addEventListener('input', () => {
+      if (kbInput.value) {
+        send({ type: 'text', value: kbInput.value });
+        kbInput.value = '';
+      }
+    });
+    kbInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Backspace' || e.key === 'Enter') {
+        send({ type: 'key', key: e.key });
+      }
+    });
+  </script>
+</body>
+</html>
