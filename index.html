@@ -78,15 +78,28 @@
       cursor: pointer;
     }
     .btn:active { background: #133b54; border-color: #30bac1; }
-    .btn svg, .btn img {
+    .icon-mask {
+      display: inline-block;
       width: 18px;
       height: 18px;
-      object-fit: contain;
-      filter: brightness(0) invert(1);
+      background-color: #30bac1;
+      -webkit-mask-repeat: no-repeat;
+      mask-repeat: no-repeat;
+      -webkit-mask-position: center;
+      mask-position: center;
+      -webkit-mask-size: contain;
+      mask-size: contain;
+      flex-shrink: 0;
+    }
+    .bottom .icon-mask {
+      width: 22px;
+      height: 22px;
     }
     .trackpad {
       flex: 1;
-      background: #111c24;
+      background-color: #111c24;
+      background-image: radial-gradient(rgba(48, 186, 193, 0.22) 1.25px, transparent 1.25px);
+      background-size: 22px 22px;
       border: 1px solid #133b54;
       border-radius: 18px;
       touch-action: none;
@@ -104,7 +117,6 @@
       border-color: #30bac1;
       background: #133b54;
     }
-    .bottom .btn img { width: 22px; height: 22px; }
     .kb-input {
       position: fixed;
       top: 0;
@@ -131,11 +143,11 @@
 
     <div class="tab-actions">
       <button class="btn" id="newTabBtn">
-        <img src="new_tab.svg" alt="" />
+        <span class="icon-mask" style="-webkit-mask-image:url('new_tab.svg');mask-image:url('new_tab.svg');"></span>
         <span>New Tab</span>
       </button>
       <button class="btn" id="closeTabBtn">
-        <img src="close_tab.svg" alt="" />
+        <span class="icon-mask" style="-webkit-mask-image:url('close_tab.svg');mask-image:url('close_tab.svg');"></span>
         <span>Close Tab</span>
       </button>
     </div>
@@ -144,13 +156,13 @@
 
     <div class="bottom">
       <button class="btn" id="leftBtn" aria-label="Left Click">
-        <img src="mouse-left.svg" alt="Left Click" />
+        <span class="icon-mask" style="-webkit-mask-image:url('mouse-left.svg');mask-image:url('mouse-left.svg');"></span>
       </button>
       <button class="btn" id="rightBtn" aria-label="Right Click">
-        <img src="mouse-right.svg" alt="Right Click" />
+        <span class="icon-mask" style="-webkit-mask-image:url('mouse-right.svg');mask-image:url('mouse-right.svg');"></span>
       </button>
       <button class="btn" id="kbBtn" aria-label="Keyboard">
-        <img src="keyboard.svg" alt="Keyboard" />
+        <span class="icon-mask" style="-webkit-mask-image:url('keyboard.svg');mask-image:url('keyboard.svg');"></span>
       </button>
     </div>
   </div>
@@ -186,7 +198,6 @@
       peer.on('error', () => setStatus('Connection failed', 'err'));
     }
 
-    // Trackpad move & tap
     const pad = document.getElementById('pad');
     let lastX = 0, lastY = 0, moved = false, lastScrollY = 0;
 
@@ -226,7 +237,6 @@
     document.getElementById('newTabBtn').addEventListener('click', () => send({ type: 'newTab' }));
     document.getElementById('closeTabBtn').addEventListener('click', () => send({ type: 'closeTab' }));
 
-    // Native Android keyboard
     const kbBtn = document.getElementById('kbBtn');
     const kbInput = document.getElementById('kbInput');
 
