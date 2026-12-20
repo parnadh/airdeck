@@ -98,8 +98,10 @@
     .trackpad {
       flex: 1;
       background-color: #111c24;
-      background-image: radial-gradient(rgba(48, 186, 193, 0.22) 1.25px, transparent 1.25px);
+      background-image: radial-gradient(rgba(48, 186, 193, 0.24) 1.25px, transparent 1.25px);
       background-size: 22px 22px;
+      background-position: center center;
+      background-repeat: repeat;
       border: 1px solid #133b54;
       border-radius: 18px;
       touch-action: none;
@@ -199,6 +201,31 @@
     }
 
     const pad = document.getElementById('pad');
+
+    const GRID_SPACING = 22;
+    const GRID_MARGIN = 14;
+
+    function fitDotGrid() {
+      const rect = pad.getBoundingClientRect();
+      const usableW = Math.max(GRID_SPACING, rect.width - GRID_MARGIN * 2);
+      const usableH = Math.max(GRID_SPACING, rect.height - GRID_MARGIN * 2);
+
+      const cols = Math.max(1, Math.floor(usableW / GRID_SPACING));
+      const rows = Math.max(1, Math.floor(usableH / GRID_SPACING));
+
+      const stepX = usableW / cols;
+      const stepY = usableH / rows;
+
+      const offsetX = GRID_MARGIN + stepX / 2;
+      const offsetY = GRID_MARGIN + stepY / 2;
+
+      pad.style.backgroundSize = `${stepX.toFixed(2)}px ${stepY.toFixed(2)}px`;
+      pad.style.backgroundPosition = `${offsetX.toFixed(2)}px ${offsetY.toFixed(2)}px`;
+    }
+
+    fitDotGrid();
+    new ResizeObserver(fitDotGrid).observe(pad);
+
     let lastX = 0, lastY = 0, moved = false, lastScrollY = 0;
 
     pad.addEventListener('touchstart', (e) => {
