@@ -188,7 +188,7 @@
     }
 
     if (!targetId) {
-      setStatus('Scan QR from Brave', 'err');
+      setStatus('Scan QR from browser', 'err');
     } else {
       const peer = new Peer();
       peer.on('open', () => {
@@ -227,12 +227,36 @@
     new ResizeObserver(fitDotGrid).observe(pad);
 
     let lastX = 0, lastY = 0, moved = false, lastScrollY = 0;
+    let lastTapTime = 0;
+    let longPressTimer = null;
+    let longPressTriggered = false;
+    const MOVE_THRESHOLD = 6;
+    const DOUBLE_TAP_MS = 300;
+    const LONG_PRESS_MS = 500;
+
+    function clearLongPress() {
+      if (longPressTimer) {
+        clearTimeout(longPressTimer);
+        longPressTimer = null;
+      }
+    }
 
     pad.addEventListener('touchstart', (e) => {
+      clearLongPress();
+      longPressTriggered = false;
+
       if (e.touches.length === 1) {
         lastX = e.touches[0].clientX;
         lastY = e.touches[0].clientY;
         moved = false;
+
+        longPressTimer = setTimeout(() => {
+          if (!moved) {
+            longPressTriggered = true;
+            send({ type: 'click', button: 'right' });
+            navigator.vibrate?.(25);
+          }
+        }, LONG_PRESS_MS);
       } else if (e.touches.length === 2) {
         lastScrollY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
       }
@@ -241,13 +265,18 @@
     pad.addEventListener('touchmove', (e) => {
       e.preventDefault();
       if (e.touches.length === 1) {
-        const dx = (e.touches[0].clientX - lastX) * 1.8;
-        const dy = (e.touches[0].clientY - lastY) * 1.8;
+        const rawDx = e.touches[0].clientX - lastX;
+        const rawDy = e.touches[0].clientY - lastY;
         lastX = e.touches[0].clientX;
         lastY = e.touches[0].clientY;
-        if (Math.abs(dx) > 1 || Math.abs(dy) > 1) moved = true;
-        send({ type: 'move', dx, dy });
+
+        if (Math.abs(rawDx) > MOVE_THRESHOLD || Math.abs(rawDy) > MOVE_THRESHOLD) {
+          moved = true;
+          clearLongPress();
+        }
+        send({ type: 'move', dx: rawDx * 1.8, dy: rawDy * 1.8 });
       } else if (e.touches.length === 2) {
+        clearLongPress();
         const midY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
         const sy = (lastScrollY - midY) * 2.2;
         lastScrollY = midY;
@@ -256,8 +285,20 @@
     }, { passive: false });
 
     pad.addEventListener('touchend', (e) => {
-      if (e.touches.length === 0 && !moved) send({ type: 'click', button: 'left' });
+      clearLongPress();
+      if (e.touches.length === 0 && !moved && !longPressTriggered) {
+        const now = Date.now();
+        if (now - lastTapTime <= DOUBLE_TAP_MS) {
+          send({ type: 'click', button: 'left' });
+          navigator.vibrate?.(15);
+          lastTapTime = 0;
+        } else {
+          lastTapTime = now;
+        }
+      }
     });
+
+    pad.addEventListener('touchcancel', clearLongPress);
 
     document.getElementById('leftBtn').addEventListener('click', () => send({ type: 'click', button: 'left' }));
     document.getElementById('rightBtn').addEventListener('click', () => send({ type: 'click', button: 'right' }));
